@@ -27,3 +27,36 @@ jobs:
         run: |
           cp proj/app/build/outputs/apk/debug/app-debug.apk gallery.apk
           gh release create "v1.0.${{ github.run_number }}" gallery.apk --title "相册 v1.0.${{ github.run_number }}" --notes "下载 gallery.apk 安装" --latest
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: unzip -o "$(ls gallery*.zip | head -n1)" -d proj
+      - name: Fix Kotlin version conflict
+        run: |
+          sed -i "s|^dependencies {|dependencies {\n    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')|" proj/app/build.gradle
+          cat proj/app/build.gradle
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build
+        working-directory: proj
+        run: gradle assembleDebug --no-daemon
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp proj/app/build/outputs/apk/debug/app-debug.apk gallery.apk
+          gh release create "v1.0.${{ github.run_number }}" gallery.apk --title "相册 v1.0.${{ github.run_number }}" --notes "下载 gallery.apk 安装" --latest
